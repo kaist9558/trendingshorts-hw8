@@ -3212,6 +3212,46 @@
     color: var(--ink-soft);
     font-weight: 600;
   }
+
+  /* ===== HW8-1: Peer Activity row ===== */
+  .peer-activity {
+    display: flex; align-items: center; gap: 6px;
+    margin-top: 8px; padding: 6px 10px;
+    background: rgba(86,200,255,0.06);
+    border: 1px solid rgba(86,200,255,0.14);
+    border-radius: 8px;
+    font-size: 11px; color: #B8B9BE; line-height: 1.4;
+  }
+  .peer-activity .peer-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px; font-weight: 700; letter-spacing: 0.08em;
+    color: #57C8FF; flex-shrink: 0;
+  }
+  .peer-activity b { color: #ECEDEE; font-weight: 600; }
+  .peer-activity .peer-lift { color: var(--primary); }
+
+  /* ===== HW8-3: Content Calendar ===== */
+  .calendar-section { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.06); }
+  .calendar-head { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
+  .calendar-eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--primary); }
+  .calendar-sub { font-size: 11px; color: #8A8B90; margin-top: 3px; }
+  .calendar-gen-btn {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;
+    padding: 7px 14px; border-radius: 8px; border: none; cursor: pointer;
+    background: var(--primary); color: var(--on-primary); font-weight: 700; flex-shrink: 0;
+  }
+  .calendar-gen-btn:disabled { background: var(--bg-hover); color: #6B6B72; cursor: not-allowed; }
+  .calendar-slot {
+    display: flex; gap: 12px; padding: 12px; margin-bottom: 8px;
+    background: var(--bg-card); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px;
+  }
+  .calendar-day { font-family: 'Bebas Neue', sans-serif; font-size: 24px; min-width: 26px; text-align: center; color: var(--primary); line-height: 1; }
+  .calendar-slot-body { flex: 1; min-width: 0; }
+  .calendar-slot-title { font-size: 12px; font-weight: 600; color: #ECEDEE; margin-bottom: 4px; }
+  .calendar-slot-meta { display: flex; gap: 6px; flex-wrap: wrap; font-family: 'JetBrains Mono', monospace; font-size: 9px; color: #8A8B90; margin-bottom: 4px; }
+  .calendar-slot-rationale { font-size: 10px; color: #8A8B90; line-height: 1.4; }
+  .calendar-empty { font-size: 12px; color: #8A8B90; line-height: 1.6; }
+  .calendar-unused { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6B6B72; margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -4414,6 +4454,18 @@
             <div class="collection-empty-sub">트렌드 카드에서 저장 버튼을 눌러보세요</div>
           </div>
           <div class="collection-grid" id="collection-grid"></div>
+
+          <!-- HW8-3: 주간 콘텐츠 캘린더 -->
+          <div class="calendar-section">
+            <div class="calendar-head">
+              <div>
+                <div class="calendar-eyebrow">이번 주 콘텐츠 캘린더</div>
+                <div class="calendar-sub" id="calendar-sub">저장한 트렌드로 주 3회(월·수·금) 일정을 만들어드려요</div>
+              </div>
+              <button class="calendar-gen-btn" id="calendar-gen-btn" onclick="generateCalendar()" disabled>생성</button>
+            </div>
+            <div id="calendar-output"></div>
+          </div>
         </div>
 
         <!-- 액션 -->
@@ -5211,6 +5263,128 @@
     document.getElementById('counter').style.display = 'none';
     goTo('screen-welcome');
   }
+  /* ============================================================
+     HW8 additions — Peer Activity (HW8-1) + Content Calendar (HW8-3)
+     vanilla JS port of the React feature branches.
+     ============================================================ */
+  (function () {
+    // ---------- HW8-1: Peer Activity ----------
+    // Deterministic peer activity from trend id + growth. Same input → same
+    // numbers (no flicker). Mirrors lib/peerActivity.ts seeding logic.
+    function computePeerActivity(id, growth) {
+      let seed = 0;
+      for (let i = 0; i < id.length; i++) seed += id.charCodeAt(i) * 7;
+      const g = growth || 100;
+      const peerCount = Math.max(3, Math.round(g / 8) + (seed % 23));
+      const avgReachLift = Math.round(Math.min(g * 0.35, 60) + ((seed % 11) - 5));
+      return { peerCount: peerCount, avgReachLift: Math.max(1, avgReachLift) };
+    }
+
+    function injectPeerActivity() {
+      document.querySelectorAll('.trend-item').forEach(function (item) {
+        if (item.querySelector('.peer-activity')) return; // dedupe
+        var body = item.querySelector('.trend-body');
+        if (!body) return;
+        var id = (item.id || 'trend-x').replace('trend-', '');
+        var upEl = item.querySelector('.up');
+        var growth = upEl ? parseInt(upEl.textContent.replace(/[^0-9]/g, ''), 10) || 100 : 100;
+        var pa = computePeerActivity(id, growth);
+        var row = document.createElement('div');
+        row.className = 'peer-activity';
+        row.innerHTML =
+          '<span class="peer-label">PEERS</span> 비슷한 1K~10K 크리에이터 ' +
+          '<b>' + pa.peerCount + '명</b> 시도 · 평균 도달률 ' +
+          '<b class="peer-lift">+' + pa.avgReachLift + '%</b>';
+        body.appendChild(row);
+      });
+    }
+
+    // ---------- HW8-3: Content Calendar ----------
+    var NICHE_FORMAT = { food: '콘티', fitness: '대본', travel: '콘티', tech: '대본', selfdev: '대본', default: '대본' };
+    var NICHE_PLATFORM = { food: '인스타그램', fitness: '틱톡', travel: '인스타그램', tech: '유튜브', selfdev: '유튜브', default: '인스타그램' };
+    var TARGET_DAYS = ['월', '수', '금']; // 기본 업로드 목표: 주 3회
+
+    // generateCalendar — validateAndNormalize 정신을 mock으로 포팅:
+    //   · slot 수 = min(freq, savedTrends.length)  (over-allocation 차단)
+    //   · trend는 savedTrends에서만           (환각 차단)
+    //   · 날짜는 target_days에서만             (요일 검증)
+    //   · rationale은 입력 데이터(growth/platform)만 사용 (거짓 통계 차단)
+    window.generateCalendar = function () {
+      var maxSlots = Math.min(TARGET_DAYS.length, savedTrends.length);
+      var niche = (typeof currentNicheKey !== 'undefined') ? currentNicheKey : 'default';
+      var recPlatform = NICHE_PLATFORM[niche] || '인스타그램';
+      var baseFormat = NICHE_FORMAT[niche] || '대본';
+      var altFormat = (baseFormat === '대본') ? '콘티' : '대본';
+
+      var slots = [];
+      for (var i = 0; i < maxSlots; i++) {
+        var t = savedTrends[i];
+        slots.push({
+          day: TARGET_DAYS[i],
+          title: t.title,                                  // copy from source (no rewrite)
+          platform: t.platform,
+          format: (i % 2 === 0) ? baseFormat : altFormat,
+          rationale: t.platform + ' ' + t.growth + ' 상승 트렌드 · ' + recPlatform + ' 우선 분야',
+        });
+      }
+      renderCalendarOutput(slots, savedTrends.length - maxSlots);
+    };
+
+    function renderCalendarOutput(slots, unusedCount) {
+      var out = document.getElementById('calendar-output');
+      if (!out) return;
+      if (!slots.length) {
+        out.innerHTML = '<div class="calendar-empty">업로드 목표일에 맞는 슬롯을 만들지 못했어요. 트렌드를 더 저장해보세요.</div>';
+        return;
+      }
+      var html = slots.map(function (s) {
+        return '' +
+          '<div class="calendar-slot">' +
+            '<div class="calendar-day">' + s.day + '</div>' +
+            '<div class="calendar-slot-body">' +
+              '<div class="calendar-slot-title">' + s.title + '</div>' +
+              '<div class="calendar-slot-meta"><span>' + s.platform + '</span><span>·</span><span>' + s.format + '</span></div>' +
+              '<div class="calendar-slot-rationale">' + s.rationale + '</div>' +
+            '</div>' +
+          '</div>';
+      }).join('');
+      if (unusedCount > 0) html += '<div class="calendar-unused">다음 주 후보: ' + unusedCount + '개</div>';
+      out.innerHTML = html;
+    }
+
+    function updateCalendarButton() {
+      var btn = document.getElementById('calendar-gen-btn');
+      var sub = document.getElementById('calendar-sub');
+      if (!btn) return;
+      var n = savedTrends.length;
+      btn.disabled = (n === 0);
+      if (sub) {
+        sub.textContent = (n === 0)
+          ? '저장한 트렌드로 주 3회(월·수·금) 일정을 만들어드려요'
+          : '저장한 트렌드 ' + n + '개로 주 3회(월·수·금) 일정 생성';
+      }
+      if (n === 0) {
+        var out = document.getElementById('calendar-output');
+        if (out) out.innerHTML = '';
+      }
+    }
+
+    // ---------- Hook into existing renderCollection ----------
+    // saveTrend() → renderCollection() 호출 흐름에 calendar 버튼 갱신을 끼워넣음.
+    if (typeof window.renderCollection === 'function') {
+      var _origRender = window.renderCollection;
+      window.renderCollection = function () {
+        _origRender.apply(this, arguments);
+        updateCalendarButton();
+      };
+    }
+
+    // ---------- Init ----------
+    window.addEventListener('load', function () {
+      injectPeerActivity();
+      updateCalendarButton();
+    });
+  })();
 </script>
 
 </body>
