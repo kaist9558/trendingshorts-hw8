@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/lib/store';
 import type { Trend } from '@/lib/types';
+import { getPeerActivity, getFollowerBucket } from '@/lib/peerActivity';
 
 const PLATFORM_COLOR: Record<string, string> = {
   youtube: '#FF4466',
@@ -79,6 +80,9 @@ function TrendCard({ trend, rank }: { trend: Trend; rank: number }) {
           {trend.shares > 0 && <Stat icon="↗" value={formatNum(trend.shares)} />}
         </div>
 
+        {/* Peer activity row — HW8-1 Insight #2: 상대값 신뢰 */}
+        <PeerActivityRow trend={trend} />
+
         {/* 해시태그 */}
         {trend.hashtags && (
           <div className="flex flex-wrap gap-1">
@@ -100,6 +104,39 @@ function Stat({ icon, value }: { icon: string; value: string }) {
     <div className="flex items-center gap-0.5 text-[10px] text-text-dim">
       <span>{icon}</span>
       <span className="font-mono">{value}</span>
+    </div>
+  );
+}
+
+/**
+ * Peer activity row — shows social proof for trends within similar follower range.
+ *
+ * Drives the user interview insight (HW8-1) that relative comparisons create
+ * trust faster than absolute growth numbers. The row reads:
+ *   "비슷한 1K~10K 크리에이터 47명 시도 · 평균 도달률 +28%"
+ *
+ * Follower bucket is currently hard-coded to '1k_10k' (target persona for the
+ * v6 prototype). Once the user store exposes the persona's follower count,
+ * swap to `getFollowerBucket(persona.followers)`.
+ */
+function PeerActivityRow({ trend }: { trend: Trend }) {
+  const activity = getPeerActivity(trend, '1k_10k');
+  return (
+    <div
+      className="flex items-center gap-1.5 mb-2.5 px-2 py-1.5 rounded-md"
+      style={{ background: 'rgba(86,200,255,0.06)', border: '1px solid rgba(86,200,255,0.12)' }}
+    >
+      <span className="font-mono text-[9px] text-accent-blue uppercase tracking-wider">
+        PEERS
+      </span>
+      <span className="text-[10px] text-text-dim leading-tight">
+        비슷한 {activity.followerRange} 크리에이터{' '}
+        <span className="font-mono font-semibold text-text">{activity.peerCount}명</span>{' '}
+        시도 · 평균 도달률{' '}
+        <span className="font-mono font-semibold text-accent-lime">
+          +{activity.avgReachLift}%
+        </span>
+      </span>
     </div>
   );
 }
